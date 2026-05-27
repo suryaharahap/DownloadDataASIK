@@ -38,7 +38,7 @@ url_dashboard = "https://sehatindonesiaku.kemkes.go.id/analisa-itin-dashboard-ki
 driver.get(url_login)
 print("\nHalaman login terbuka!")
 print("Silakan masukkan email, password, Captcha, dan klik 'Masuk' sekarang...")
-time.sleep(45) # Jeda waktu untuk Anda login 
+time.sleep(45) 
 print("\nWaktu login habis. Memulai penarikan 20 Antigen...")
 
 # ==========================================
@@ -80,10 +80,10 @@ for item in daftar_antigen:
     print("="*50)
     
     try:
-        # 1. Refresh Dashboard (Kembali ke default: IDL)
+        # 1. Refresh Dashboard 
         driver.get(url_dashboard)
         print("Memuat dashboard Tableau...")
-        time.sleep(15) # Jeda diperlama agar halaman web benar-benar siap
+        time.sleep(15) 
         
         # 2. Masuk Iframe & Buka Dropdown
         iframe_element = driver.find_element(By.ID, "refIframe")
@@ -91,27 +91,31 @@ for item in daftar_antigen:
 
         tombol_dropdown = driver.find_element(By.XPATH, "//span[starts-with(@aria-label, 'Jenis Vaksin')]")
         ActionChains(driver).move_to_element(tombol_dropdown).click().perform()
-        time.sleep(3) # Tunggu animasi dropdown turun
+        time.sleep(3) 
         
-        # Hapus sisa file "Data Detail Capaian" lama (jika ada yang nyangkut dari putaran sebelumnya)
         file_sampah = glob.glob(os.path.join(folder_unduhan, "Data Detail Capaian*.*"))
         for f in file_sampah:
             try: os.remove(f)
             except: pass
 
-        # 3. MENGGUNAKAN TRIK NAVIGASI HURUF PERTAMA DENGAN JEDA MUTLAK
-        print(f"Mengetik huruf '{huruf_awal.upper()}' sebagai jangkar...")
-        ActionChains(driver).send_keys(huruf_awal).perform()
-        time.sleep(2) # Waktu tunggu absolut agar lompatan abjad ter-render sempurna
+        # ====================================================
+        # 3. PERBAIKAN: RESET KE ATAS (HOME) SEBELUM KETIK HURUF
+        # ====================================================
+        print(f"Me-reset kursor ke atas (BCG-1), lalu mengetik '{huruf_awal.upper()}'...")
+        actions_reset = ActionChains(driver)
+        actions_reset.send_keys(Keys.HOME)   # Memaksa kursor naik ke BCG-1
+        actions_reset.pause(1.5)             # Jeda krusial agar animasi naik selesai
+        actions_reset.send_keys(huruf_awal)  # Baru mengetik huruf jangkar
+        actions_reset.perform()
+        time.sleep(2) 
         
-        # Turun perlahan sesuai offset (DIPERBAIKI)
+        # Turun perlahan sesuai offset
         if langkah_turun > 0:
             print(f"Turun {langkah_turun} langkah menuju target...")
             for i in range(langkah_turun): 
-                # Mengirim ketukan satu per satu dengan jeda murni dari Python
                 ActionChains(driver).send_keys(Keys.ARROW_DOWN).perform()
                 print(f"  -> Ketukan panah bawah ke-{i+1} berhasil dikirim")
-                time.sleep(1) # JEDA 1 DETIK PENUH PER KETUKAN
+                time.sleep(1) 
                 
         # Konfirmasi Pilihan
         ActionChains(driver).send_keys(Keys.ENTER).perform()
@@ -151,7 +155,6 @@ for item in daftar_antigen:
             ekstensi = os.path.splitext(file_terbaru)[1]
             tanggal_hari_ini = time.strftime("%d%b%Y") 
             
-            # Format akhir: Capaian_POLIO-TETES-2_27May2026.xlsx
             nama_baru = f"Capaian_{nama_file_target}_{tanggal_hari_ini}{ekstensi}"
             path_baru = os.path.join(folder_unduhan, nama_baru)
             
@@ -163,7 +166,7 @@ for item in daftar_antigen:
     except Exception as e:
         print(f"❌ TERJADI ERROR PADA ANTIGEN {nama_file_target}.")
         print("Sistem akan melewati antigen ini dan lanjut ke yang berikutnya.")
-        time.sleep(5) # Jeda sebelum lanjut ke putaran berikutnya agar browser tidak crash
+        time.sleep(5) 
 
 print("\n" + "="*50)
 print("🎉 SELURUH PROSES PENARIKAN 20 ANTIGEN SELESAI! 🎉")
