@@ -26,7 +26,7 @@ prefs = {
 }
 options.add_experimental_option("prefs", prefs)
 
-print("Membuka Brave Browser (Mode Otomatisasi Super Massal)...")
+print("Membuka Brave Browser (Mode Testing Singkat)...")
 driver = webdriver.Chrome(options=options)
 
 url_login = "https://sehatindonesiaku.kemkes.go.id/login"
@@ -39,10 +39,10 @@ driver.get(url_login)
 print("\nHalaman login terbuka!")
 print("Silakan masukkan email, password, Captcha, dan klik 'Masuk' sekarang...")
 time.sleep(45) 
-print("\nWaktu login habis. Memulai penarikan 24 Antigen (Bayi + Baduta)...")
+print("\nWaktu login habis. Memulai penarikan 10 Antigen Testing...")
 
 # ==========================================
-# DAFTAR TARGET 24 ANTIGEN (BAYI + BADUTA)
+# DAFTAR TARGET TESTING SINGKAT (10 ANTIGEN)
 # ==========================================
 daftar_antigen = [
     # ---- KELOMPOK BAYI (Tab Default) ----
@@ -67,11 +67,18 @@ daftar_antigen = [
     {"tab": "bayi", "nama": "ROTA-2", "huruf": "r", "turun": 3},
     {"tab": "bayi", "nama": "ROTA-3", "huruf": "r", "turun": 4},
 
-    # ---- KELOMPOK BADUTA (Perlu Pindah Tab) ----
+    # ---- KELOMPOK BADUTA (Pindah Tab) ----
     {"tab": "baduta", "nama": "DPT-HB-Hib-4", "huruf": "d", "turun": 0},
     {"tab": "baduta", "nama": "BADUTA-LENGKAP-1", "huruf": "i", "turun": 0},
     {"tab": "baduta", "nama": "MR-2", "huruf": "m", "turun": 0},
-    {"tab": "baduta", "nama": "PCV-3", "huruf": "p", "turun": 0}
+    {"tab": "baduta", "nama": "PCV-3", "huruf": "p", "turun": 0},
+
+    # ---- KELOMPOK WUS ----
+    {"tab": "wus", "nama": "T-2", "huruf": "", "turun": 1},
+    {"tab": "wus", "nama": "T-3", "huruf": "", "turun": 2},
+    {"tab": "wus", "nama": "T-4", "huruf": "", "turun": 3},
+    {"tab": "wus", "nama": "T-5", "huruf": "", "turun": 4},
+    {"tab": "wus", "nama": "T2-PLUS", "huruf": "", "turun": 5}
 ]
 
 # ==========================================
@@ -95,41 +102,82 @@ for item in daftar_antigen:
         
         # 2. LOGIKA PINDAH TAB
         if kategori_tab == "baduta":
-            print("Mendeteksi kebutuhan data Baduta. Mengklik tab 'Imunisasi Rutin Baduta Provinsi'...")
+            print("Mengklik tab 'Imunisasi Rutin Baduta Provinsi'...")
             try:
                 tombol_tab_baduta = driver.find_element(By.XPATH, "//*[contains(text(), 'Imunisasi Rutin Baduta Provinsi')]")
                 driver.execute_script("arguments[0].click();", tombol_tab_baduta)
-                
-                # PERBAIKAN UTAMA: Jeda diperlama dari 12 menjadi 20 detik agar aman pada load pertama
-                print("Tab Baduta berhasil diklik. Menunggu Tableau merender data Baduta (20 detik)...")
+                print("Menunggu Tableau merender data Baduta (20 detik)...")
                 time.sleep(20)
             except Exception as e:
-                print(f"[WARNING] Gagal pindah ke tab Baduta: {e}")
+                print(f"[WARNING] Gagal pindah tab Baduta: {e}")
+                
+        elif kategori_tab == "wus":
+            print("Mengklik tab 'Imunisasi Rutin WUS Provinsi'...")
+            try:
+                tombol_tab_wus = driver.find_element(By.XPATH, "//*[contains(text(), 'Imunisasi Rutin WUS Provinsi')]")
+                driver.execute_script("arguments[0].click();", tombol_tab_wus)
+                print("Menunggu Tableau merender data WUS (20 detik)...")
+                time.sleep(20)
+            except Exception as e:
+                print(f"[WARNING] Gagal pindah tab WUS: {e}")
 
-        # 3. Masuk Iframe & Buka Dropdown
+        # 3. Masuk Iframe (TETAP DI SINI, JANGAN KELUAR)
         iframe_element = driver.find_element(By.ID, "refIframe")
         driver.switch_to.frame(iframe_element)
 
-        tombol_dropdown = driver.find_element(By.XPATH, "//span[starts-with(@aria-label, 'Jenis Vaksin')]")
-        ActionChains(driver).move_to_element(tombol_dropdown).click().perform()
-        time.sleep(3) 
+        # -----------------------------------------------------------------
+        # 4. FILTER STATUS KEHAMILAN WUS
+        # -----------------------------------------------------------------
+        if kategori_tab == "wus":
+            print("Memfilter Status Kehamilan menjadi 'IBU HAMIL'...")
+            try:
+                dropdown_status = driver.find_element(By.XPATH, "//span[starts-with(@aria-label, 'Status Kehamilan')]")
+                driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", dropdown_status)
+                time.sleep(2)
+                
+                ActionChains(driver).move_to_element(dropdown_status).click().perform()
+                time.sleep(2)
+                
+                actions_status = ActionChains(driver)
+                actions_status.send_keys(Keys.HOME)
+                actions_status.pause(1)
+                actions_status.send_keys("i") 
+                actions_status.pause(1)
+                actions_status.send_keys(Keys.ENTER)
+                actions_status.perform()
+                
+                print("Filter Ibu Hamil diterapkan. Menunggu grafik diperbarui (15 detik)...")
+                time.sleep(15)
+            except Exception as e:
+                print(f"[WARNING] Gagal memfilter Ibu Hamil: {e}")
+        # -----------------------------------------------------------------
+
+        # 5. Buka Dropdown Antigen
+        print("Membuka pilihan vaksin/antigen...")
+        try:
+            tombol_dropdown = driver.find_element(By.XPATH, "//span[starts-with(@aria-label, 'Jenis Vaksin') or starts-with(@aria-label, 'Status T')]")
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", tombol_dropdown)
+            time.sleep(2)
+            ActionChains(driver).move_to_element(tombol_dropdown).click().perform()
+            time.sleep(3) 
+        except Exception as e:
+            print(f"[WARNING] Dropdown Antigen gagal diklik: {e}")
         
-        # Bersihkan sisa file mentah lama
         file_sampah = glob.glob(os.path.join(folder_unduhan, "Data Detail Capaian*.*"))
         for f in file_sampah:
             try: os.remove(f)
             except: pass
 
-        # 4. Navigasi Huruf Jangkar dengan Reset Posisi
-        print(f"Me-reset kursor ke atas (BCG-1/DPT-4), lalu mengetik '{huruf_awal.upper()}'...")
+        # 6. Navigasi Huruf Jangkar Antigen
+        print("Me-reset kursor ke posisi paling atas...")
         actions_reset = ActionChains(driver)
         actions_reset.send_keys(Keys.HOME)   
         actions_reset.pause(1.5)             
-        actions_reset.send_keys(huruf_awal)  
+        if huruf_awal != "":
+            actions_reset.send_keys(huruf_awal)  
         actions_reset.perform()
         time.sleep(2) 
         
-        # Turun perlahan jika diperlukan
         if langkah_turun > 0:
             print(f"Turun {langkah_turun} langkah menuju target...")
             for i in range(langkah_turun): 
@@ -137,12 +185,13 @@ for item in daftar_antigen:
                 print(f"  -> Ketukan panah bawah ke-{i+1} dikirim")
                 time.sleep(1) 
                 
-        # Konfirmasi
         ActionChains(driver).send_keys(Keys.ENTER).perform()
         print("Vaksin terpilih. Menunggu grafik dirender (15 detik)...")
         time.sleep(15) 
 
-        # 5. Buka Halaman Tabel
+        # =================================================================
+        # 7. BERALIH KE HALAMAN TABEL DETAIL (BERLAKU UNTUK SEMUA TAB!)
+        # =================================================================
         print("Beralih ke tabel detail...")
         tombol_menuju_download = driver.find_element(By.XPATH, "//*[contains(text(), 'Menuju Halaman Download')]")
         driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", tombol_menuju_download)
@@ -152,21 +201,34 @@ for item in daftar_antigen:
         print("Menunggu tabel detail terbuka (12 detik)...")
         time.sleep(12)
         
-        # 6. Buka Popup Download
+        # =================================================================
+        # 8. BUKA POPUP EXCEL (PENYESUAIAN NAMA TOMBOL)
+        # =================================================================
         print("Membuka popup unduhan Tableau...")
-        tombol_excel = driver.find_element(By.XPATH, "//*[contains(text(), 'Download Excel/CSV')]")
+        
+        if kategori_tab in ["bayi", "baduta"]:
+            xpath_excel = "//*[contains(text(), 'Download Excel/CSV')]"
+        elif kategori_tab == "wus":
+            # Berdasarkan DOM screenshot Anda:
+            xpath_excel = "//*[contains(text(), 'Download Data Excel')] | //*[@title='Download Crosstab']"
+            
+        tombol_excel = driver.find_element(By.XPATH, xpath_excel)
         driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", tombol_excel)
         time.sleep(2)
         ActionChains(driver).move_to_element(tombol_excel).click().perform()
         time.sleep(4) 
-        
-        # 7. Eksekusi Unduhan
+
+        # =================================================================
+        # 9. KLIK TOMBOL DOWNLOAD BIRU DI POPUP
+        # =================================================================
         print("Menyimpan file ke folder Downloads...")
         tombol_download_final = driver.find_element(By.XPATH, "//*[text()='Download']")
         driver.execute_script("arguments[0].click();", tombol_download_final)
         time.sleep(18) 
         
-        # 8. Proses Rename File Dinamis
+        # =================================================================
+        # 10. PROSES RENAME FILE DINAMIS
+        # =================================================================
         pencarian_file = os.path.join(folder_unduhan, "Data Detail Capaian*.*")
         daftar_file = glob.glob(pencarian_file)
         
@@ -175,7 +237,11 @@ for item in daftar_antigen:
             ekstensi = os.path.splitext(file_terbaru)[1]
             tanggal_hari_ini = time.strftime("%d%b%Y") 
             
-            nama_baru = f"Capaian_{kategori_tab.upper()}_{nama_file_target}_{tanggal_hari_ini}{ekstensi}"
+            if kategori_tab == "wus":
+                nama_baru = f"Capaian_WUS_IBU-HAMIL_{nama_file_target}_{tanggal_hari_ini}{ekstensi}"
+            else:
+                nama_baru = f"Capaian_{kategori_tab.upper()}_{nama_file_target}_{tanggal_hari_ini}{ekstensi}"
+                
             path_baru = os.path.join(folder_unduhan, nama_baru)
             
             os.rename(file_terbaru, path_baru)
@@ -189,6 +255,6 @@ for item in daftar_antigen:
         time.sleep(5) 
 
 print("\n" + "="*50)
-print("🎉 SELURUH PROSES PENARIKAN 24 ANTIGEN SELESAI! 🎉")
-print("Data Bayi dan Baduta sudah siap digunakan.")
+print("🎉 PROSES TESTING SINGKAT SELESAI! 🎉")
+print("Silakan cek folder Downloads Anda.")
 print("="*50)
