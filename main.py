@@ -38,11 +38,11 @@ url_dashboard = "https://sehatindonesiaku.kemkes.go.id/analisa-itin-dashboard-ki
 driver.get(url_login)
 print("\nHalaman login terbuka!")
 print("Silakan masukkan email, password, Captcha, dan klik 'Masuk' sekarang...")
-time.sleep(45) # Jeda waktu untuk Anda login (Bisa disesuaikan jika kurang lama)
+time.sleep(45) # Jeda waktu untuk Anda login 
 print("\nWaktu login habis. Memulai penarikan 20 Antigen...")
 
 # ==========================================
-# DAFTAR TARGET ANTIGEN (METODE HURUF JANGKAR)
+# DAFTAR TARGET ANTIGEN 
 # ==========================================
 daftar_antigen = [
     {"nama": "BCG-1", "huruf": "b", "turun": 0},
@@ -50,7 +50,7 @@ daftar_antigen = [
     {"nama": "DPT-HB-Hib-2", "huruf": "d", "turun": 1},
     {"nama": "DPT-HB-Hib-3", "huruf": "d", "turun": 2},
     {"nama": "HB-1", "huruf": "h", "turun": 0},
-    {"nama": "IDL-1", "huruf": "i", "turun": 0}, # Akan lompat ke Imunisasi Dasar Lengkap - 1
+    {"nama": "IDL-1", "huruf": "i", "turun": 0}, 
     {"nama": "IPV-1", "huruf": "i", "turun": 1},
     {"nama": "IPV-2", "huruf": "i", "turun": 2},
     {"nama": "MR-1", "huruf": "m", "turun": 0},
@@ -80,10 +80,10 @@ for item in daftar_antigen:
     print("="*50)
     
     try:
-        # 1. Refresh Dashboard (Kembali ke kondisi awal/bersih)
+        # 1. Refresh Dashboard (Kembali ke default: IDL)
         driver.get(url_dashboard)
         print("Memuat dashboard Tableau...")
-        time.sleep(12) 
+        time.sleep(15) # Jeda diperlama agar halaman web benar-benar siap
         
         # 2. Masuk Iframe & Buka Dropdown
         iframe_element = driver.find_element(By.ID, "refIframe")
@@ -91,30 +91,32 @@ for item in daftar_antigen:
 
         tombol_dropdown = driver.find_element(By.XPATH, "//span[starts-with(@aria-label, 'Jenis Vaksin')]")
         ActionChains(driver).move_to_element(tombol_dropdown).click().perform()
-        time.sleep(2) 
-
-        # 3. MENGGUNAKAN TRIK NAVIGASI HURUF PERTAMA
-        print(f"Mengetik huruf '{huruf_awal.upper()}' sebagai jangkar...")
-        actions_huruf = ActionChains(driver)
-        actions_huruf.send_keys(Keys.HOME) # Reset posisi ke paling atas
-        actions_huruf.pause(0.5)
-        actions_huruf.send_keys(huruf_awal) # Lompat ke kelompok abjad target
-        actions_huruf.perform()
-        time.sleep(1.5) # Tunggu Tableau melompat
+        time.sleep(3) # Tunggu animasi dropdown turun
         
-        # Turun perlahan sesuai offset
+        # Hapus sisa file "Data Detail Capaian" lama (jika ada yang nyangkut dari putaran sebelumnya)
+        file_sampah = glob.glob(os.path.join(folder_unduhan, "Data Detail Capaian*.*"))
+        for f in file_sampah:
+            try: os.remove(f)
+            except: pass
+
+        # 3. MENGGUNAKAN TRIK NAVIGASI HURUF PERTAMA DENGAN JEDA MUTLAK
+        print(f"Mengetik huruf '{huruf_awal.upper()}' sebagai jangkar...")
+        ActionChains(driver).send_keys(huruf_awal).perform()
+        time.sleep(2) # Waktu tunggu absolut agar lompatan abjad ter-render sempurna
+        
+        # Turun perlahan sesuai offset (DIPERBAIKI)
         if langkah_turun > 0:
             print(f"Turun {langkah_turun} langkah menuju target...")
-            actions_turun = ActionChains(driver)
-            for _ in range(langkah_turun): 
-                actions_turun.send_keys(Keys.ARROW_DOWN)
-                actions_turun.pause(0.5) 
-            actions_turun.send_keys(Keys.ENTER).perform()
-        else:
-            ActionChains(driver).send_keys(Keys.ENTER).perform()
-            
-        print("Vaksin terpilih. Menunggu grafik dirender...")
-        time.sleep(10) 
+            for i in range(langkah_turun): 
+                # Mengirim ketukan satu per satu dengan jeda murni dari Python
+                ActionChains(driver).send_keys(Keys.ARROW_DOWN).perform()
+                print(f"  -> Ketukan panah bawah ke-{i+1} berhasil dikirim")
+                time.sleep(1) # JEDA 1 DETIK PENUH PER KETUKAN
+                
+        # Konfirmasi Pilihan
+        ActionChains(driver).send_keys(Keys.ENTER).perform()
+        print("Vaksin terpilih. Menunggu grafik dirender (15 detik)...")
+        time.sleep(15) 
 
         # 4. Menuju Halaman Download
         print("Beralih ke tabel detail...")
@@ -122,6 +124,8 @@ for item in daftar_antigen:
         driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", tombol_menuju_download)
         time.sleep(2) 
         ActionChains(driver).move_to_element(tombol_menuju_download).click().perform()
+        
+        print("Menunggu tabel detail terbuka (12 detik)...")
         time.sleep(12)
         
         # 5. Klik Download Excel/CSV awal
@@ -130,13 +134,13 @@ for item in daftar_antigen:
         driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", tombol_excel)
         time.sleep(2)
         ActionChains(driver).move_to_element(tombol_excel).click().perform()
-        time.sleep(3) 
+        time.sleep(4) 
         
         # 6. Klik Download Biru
         print("Menyimpan file ke folder Downloads...")
         tombol_download_final = driver.find_element(By.XPATH, "//*[text()='Download']")
         driver.execute_script("arguments[0].click();", tombol_download_final)
-        time.sleep(18) # Waktu tunggu diperpanjang untuk file besar
+        time.sleep(18) 
         
         # 7. Proses Rename File
         pencarian_file = os.path.join(folder_unduhan, "Data Detail Capaian*.*")
@@ -147,7 +151,7 @@ for item in daftar_antigen:
             ekstensi = os.path.splitext(file_terbaru)[1]
             tanggal_hari_ini = time.strftime("%d%b%Y") 
             
-            # Format akhir: Capaian_ROTA-3_27May2026.xlsx
+            # Format akhir: Capaian_POLIO-TETES-2_27May2026.xlsx
             nama_baru = f"Capaian_{nama_file_target}_{tanggal_hari_ini}{ekstensi}"
             path_baru = os.path.join(folder_unduhan, nama_baru)
             
@@ -157,8 +161,9 @@ for item in daftar_antigen:
             print(f"❌ GAGAL RENAME: File mentah tidak ditemukan untuk {nama_file_target}.")
             
     except Exception as e:
-        print(f"❌ TERJADI ERROR PADA ANTIGEN {nama_file_target}: {e}")
+        print(f"❌ TERJADI ERROR PADA ANTIGEN {nama_file_target}.")
         print("Sistem akan melewati antigen ini dan lanjut ke yang berikutnya.")
+        time.sleep(5) # Jeda sebelum lanjut ke putaran berikutnya agar browser tidak crash
 
 print("\n" + "="*50)
 print("🎉 SELURUH PROSES PENARIKAN 20 ANTIGEN SELESAI! 🎉")
